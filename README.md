@@ -13,10 +13,17 @@ for those two steps.
 .
 ├── app/
 │   └── streamlit_app.py
+├── notebooks/
+│   ├── 01_day1_stats_refresh.ipynb
+│   └── 02_day2_experiment_design.ipynb
 ├── src/
 │   ├── __init__.py
+│   ├── data_quality.py
 │   ├── power_analysis.py
 │   └── stats_engine.py
+├── tests/
+│   ├── test_data_quality.py
+│   └── test_power_analysis.py
 ├── requirements.txt
 └── README.md
 ```
@@ -47,6 +54,16 @@ The sample-size helper interprets MDE as an **absolute** difference in
 conversion rates: `0.02` represents a two-percentage-point lift. Its
 calculation assumes equal allocation, a two-sided test, and independent
 variants.
+
+## Day 2: Experiment Design and Dataset 1
+
+Dataset 1 is the [Cookie Cats mobile-game A/B test](https://www.kaggle.com/datasets/mursideyarkin/mobile-games-ab-testing-cookie-cats). It compares the original level-30 gate (`gate_30`) with a level-40 gate (`gate_40`) and includes player ID, assignment, game rounds, and day-1/day-7 retention. Download `cookie_cats.csv` from Kaggle and save it as `data/raw/cookie_cats.csv`; the raw dataset is excluded from Git, and Kaggle's dataset terms apply.
+
+Run the Day 2 notebook from the repository root with `jupyter notebook notebooks\02_day2_experiment_design.ipynb`. It calculates a sample-size plan before loading the outcomes, then checks required columns, missing values, duplicate player IDs, assignment labels, valid game-round counts, binary retention flags, and 50/50 sample-ratio mismatch (SRM). With the illustrative 44% baseline, 2-percentage-point MDE, 5% alpha, and 80% power, the plan is 9,712 players per variant (19,424 total). Replace these assumptions with an appropriate historical baseline and a product-relevant MDE before planning a real experiment.
+
+An SRM p-value below 0.001 is a warning to investigate assignment and instrumentation. Cookie Cats does not contain pre-treatment covariates, so the audit does not claim covariate balance using post-assignment outcomes. Outcome analysis and decision recommendations are planned for later project days.
+
+The audit was run against the public Cookie Cats CSV: 90,189 rows, 44,700 `gate_30` and 45,489 `gate_40` assignments, with no missing required fields, duplicate user IDs, invalid game-round counts, or invalid retention flags. The SRM chi-square test gives p = 0.00861. This is above the configured 0.001 alert threshold but below 0.05, so the threshold does not flag it while the difference still merits investigation before interpreting outcomes. The source CSV is not stored in this repository.
 
 ## Decision Memos
 
