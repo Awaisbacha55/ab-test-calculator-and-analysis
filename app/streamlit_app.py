@@ -1,7 +1,13 @@
 """Streamlit experiment calculator for planning and analyzing A/B tests."""
 
 import math
+import sys
+from pathlib import Path
 from typing import Optional, Tuple
+
+_REPOSITORY_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPOSITORY_ROOT not in sys.path:
+    sys.path.insert(0, _REPOSITORY_ROOT)
 
 import numpy as np
 import pandas as pd

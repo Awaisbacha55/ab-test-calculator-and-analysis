@@ -4,6 +4,7 @@ from streamlit.testing.v1 import AppTest
 
 
 APP_PATH = Path(__file__).parents[1] / "streamlit_app.py"
+APP_MODULE_PATH = Path(__file__).parents[1] / "app" / "streamlit_app.py"
 
 
 def test_app_renders_planner_and_default_analyzer() -> None:
@@ -14,6 +15,15 @@ def test_app_renders_planner_and_default_analyzer() -> None:
         "A/B Test Experiment Calculator"
     ]
     assert len(app.get("plotly_chart")) >= 3
+
+
+def test_app_module_runs_as_direct_entrypoint() -> None:
+    app = AppTest.from_file(str(APP_MODULE_PATH)).run(timeout=60)
+
+    assert not app.exception
+    assert [element.value for element in app.title] == [
+        "A/B Test Experiment Calculator"
+    ]
 
 
 def test_zero_conversion_and_equal_small_continuous_samples_render() -> None:
