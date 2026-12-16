@@ -58,8 +58,16 @@ python -m pip install -r requirements.txt
 streamlit run app\streamlit_app.py
 ```
 
-The Streamlit page currently provides the two planned interface tabs. The
-statistics functions are available from `src.stats_engine` and
+The Streamlit app provides two workflows:
+
+- **Sample Size & Power Planner:** plan binary or continuous experiments with
+  configurable alpha, power, traffic allocation, and optional daily traffic.
+- **Result Analyzer:** enter binary outcome counts, continuous summary
+  statistics, or upload a CSV of continuous observations. Review SRM, the
+  relevant frequentist comparison, and optional bootstrap/Bayesian analyses
+  with uncertainty intervals.
+
+The statistics functions are available from `src.stats_engine` and
 `src.power_analysis`. Frequentist functions are available from
 `src.frequentist`:
 
@@ -95,10 +103,16 @@ exposure day are exploratory, and adjusted p-values cover only that selected
 segment family; exposure-derived segments should not be interpreted as causal
 subgroup effects.
 
-The sample-size helper interprets MDE as an **absolute** difference in
-conversion rates: `0.02` represents a two-percentage-point lift. Its
-calculation assumes equal allocation, a two-sided test, and independent
-variants.
+The legacy `required_sample_size_per_variant` helper interprets MDE as an
+**absolute** difference in conversion rates: `0.02` represents a
+two-percentage-point lift. It assumes equal allocation, a two-sided test, and
+independent variants. The Streamlit planner additionally supports custom
+allocation.
+
+The planner's conversion sample-size method and its comparison with an online
+calculator are documented in
+[docs/calculator_verification.md](docs/calculator_verification.md).
+The app and its edge cases are smoke-tested as part of `python -m pytest`.
 
 ## Day 2: Experiment Design and Dataset 1
 

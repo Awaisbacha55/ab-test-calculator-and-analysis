@@ -258,20 +258,66 @@ def welch_t_test(
     control = _validate_sample(control_sample, "Control")
     treatment = _validate_sample(treatment_sample, "Treatment")
 
-    control_mean = float(np.mean(control))
-    treatment_mean = float(np.mean(treatment))
-    control_variance = float(np.var(control, ddof=1))
-    treatment_variance = float(np.var(treatment, ddof=1))
-    control_se = np.sqrt(control_variance / control.size)
-    treatment_se = np.sqrt(treatment_variance / treatment.size)
+    return welch_t_test_from_summary(
+        control_n=int(control.size),
+        control_mean=float(np.mean(control)),
+        control_std=float(np.std(control, ddof=1)),
+        treatment_n=int(treatment.size),
+        treatment_mean=float(np.mean(treatment)),
+        treatment_std=float(np.std(treatment, ddof=1)),
+        alpha=alpha,
+        alternative=alternative,
+    )
+
+
+def welch_t_test_from_summary(
+    control_n: int,
+    control_mean: float,
+    control_std: float,
+    treatment_n: int,
+    treatment_mean: float,
+    treatment_std: float,
+    alpha: float = 0.05,
+    alternative: Alternative = "two-sided",
+) -> WelchTResult:
+    """Run Welch's t-test from per-variant sample sizes, means, and SDs."""
+    _validate_alpha(alpha)
+    _validate_alternative(alternative)
+    for sample_size, label in (
+        (control_n, "Control"),
+        (treatment_n, "Treatment"),
+    ):
+        if not isinstance(sample_size, (int, np.integer)) or isinstance(
+            sample_size, (bool, np.bool_)
+        ):
+            raise ValueError(f"{label} sample size must be an integer.")
+        if sample_size < 2:
+            raise ValueError(f"{label} sample size must be at least two.")
+    for value, label in (
+        (control_mean, "Control mean"),
+        (treatment_mean, "Treatment mean"),
+        (control_std, "Control standard deviation"),
+        (treatment_std, "Treatment standard deviation"),
+    ):
+        if not np.isfinite(value):
+            raise ValueError(f"{label} must be finite.")
+    if control_std < 0.0 or treatment_std < 0.0:
+        raise ValueError("Standard deviations cannot be negative.")
+
+    control_mean = float(control_mean)
+    treatment_mean = float(treatment_mean)
+    control_variance = float(control_std**2)
+    treatment_variance = float(treatment_std**2)
+    control_se = np.sqrt(control_variance / control_n)
+    treatment_se = np.sqrt(treatment_variance / treatment_n)
     standard_error = float(np.sqrt(control_se**2 + treatment_se**2))
     difference = treatment_mean - control_mean
 
     term_control = control_se**2
     term_treatment = treatment_se**2
     denominator = (
-        term_control**2 / (control.size - 1)
-        + term_treatment**2 / (treatment.size - 1)
+        term_control**2 / (control_n - 1)
+        + term_treatment**2 / (treatment_n - 1)
     )
     if denominator == 0.0:
         degrees_of_freedom = float("inf")
@@ -305,10 +351,10 @@ def welch_t_test(
     ci_lower = difference - critical * standard_error
     ci_upper = difference + critical * standard_error
     control_ci = _mean_interval(
-        control_mean, control_se, control.size - 1, alpha
+        control_mean, control_se, control_n - 1, alpha
     )
     treatment_ci = _mean_interval(
-        treatment_mean, treatment_se, treatment.size - 1, alpha
+        treatment_mean, treatment_se, treatment_n - 1, alpha
     )
 
     if control_mean == 0.0:
@@ -326,12 +372,12 @@ def welch_t_test(
         relative_ci_upper = relative_lift + relative_critical * relative_se
 
     return WelchTResult(
-        control_n=int(control.size),
-        treatment_n=int(treatment.size),
+        control_n=control_n,
+        treatment_n=treatment_n,
         control_mean=control_mean,
         treatment_mean=treatment_mean,
-        control_std=float(np.sqrt(control_variance)),
-        treatment_std=float(np.sqrt(treatment_variance)),
+        control_std=float(control_std),
+        treatment_std=float(treatment_std),
         control_mean_ci_lower=control_ci[0],
         control_mean_ci_upper=control_ci[1],
         treatment_mean_ci_lower=treatment_ci[0],

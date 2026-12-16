@@ -30,6 +30,28 @@ class BootstrapMeanResult:
 
 
 @dataclass(frozen=True)
+class BootstrapProportionResult:
+    """Empirical-bootstrap draws and percentile intervals for two rates."""
+
+    control_rate: float
+    control_ci_lower: float
+    control_ci_upper: float
+    treatment_rate: float
+    treatment_ci_lower: float
+    treatment_ci_upper: float
+    absolute_lift: float
+    absolute_lift_ci_lower: float
+    absolute_lift_ci_upper: float
+    relative_lift: Optional[float]
+    relative_lift_ci_lower: Optional[float]
+    relative_lift_ci_upper: Optional[float]
+    control_draws: np.ndarray
+    treatment_draws: np.ndarray
+    absolute_lift_draws: np.ndarray
+    relative_lift_draws: Optional[np.ndarray]
+
+
+@dataclass(frozen=True)
 class BayesianProportionResult:
     """Beta-Binomial posterior summaries for two conversion proportions."""
 
@@ -79,6 +101,16 @@ class BayesianMeanResult:
     relative_lift_draws: Optional[np.ndarray]
 
 
+@dataclass(frozen=True)
+class NormalInverseGammaPrior:
+    """Prior parameters for an unknown Normal mean and variance."""
+
+    mean: float = 0.0
+    mean_strength: float = 0.001
+    variance_shape: float = 2.0
+    variance_scale: float = 1.0
+
+
 def _validate_alpha(alpha: float) -> None:
     if not 0.0 < alpha < 1.0:
         raise ValueError("alpha must be between zero and one.")
@@ -123,6 +155,74 @@ def _validate_binomial_counts(
 def _interval(draws: np.ndarray, alpha: float) -> Tuple[float, float]:
     lower, upper = np.quantile(draws, [alpha / 2.0, 1.0 - alpha / 2.0])
     return float(lower), float(upper)
+
+
+def bootstrap_proportion_comparison(
+    control_successes: int,
+    control_total: int,
+    treatment_successes: int,
+    treatment_total: int,
+    n_resamples: int = 10_000,
+    alpha: float = 0.05,
+    seed: int = 42,
+) -> BootstrapProportionResult:
+    """Bootstrap conversion rates directly from binomial summary counts.
+
+    For a binary outcome, the empirical bootstrap count is distributed as a
+    Binomial sample with the observed rate, so this avoids constructing
+    per-participant arrays. Intervals are percentile intervals. Relative lift
+    is undefined if any control resample has a zero rate.
+    """
+    _validate_binomial_counts(control_successes, control_total, "Control")
+    _validate_binomial_counts(
+        treatment_successes, treatment_total, "Treatment"
+    )
+    _validate_positive_integer(n_resamples, "n_resamples")
+    _validate_alpha(alpha)
+
+    control_rate = control_successes / control_total
+    treatment_rate = treatment_successes / treatment_total
+    rng = np.random.default_rng(seed)
+    control_draws = rng.binomial(
+        control_total, control_rate, size=n_resamples
+    ) / control_total
+    treatment_draws = rng.binomial(
+        treatment_total, treatment_rate, size=n_resamples
+    ) / treatment_total
+    lift_draws = treatment_draws - control_draws
+    control_ci = _interval(control_draws, alpha)
+    treatment_ci = _interval(treatment_draws, alpha)
+    lift_ci = _interval(lift_draws, alpha)
+
+    if control_rate == 0.0 or np.any(control_draws == 0.0):
+        relative_lift = None
+        relative_draws = None
+        relative_ci = (None, None)
+    else:
+        relative_lift = (treatment_rate - control_rate) / control_rate
+        relative_draws = lift_draws / control_draws
+        relative_ci = _interval(relative_draws, alpha)
+
+    return BootstrapProportionResult(
+        control_rate=float(control_rate),
+        control_ci_lower=control_ci[0],
+        control_ci_upper=control_ci[1],
+        treatment_rate=float(treatment_rate),
+        treatment_ci_lower=treatment_ci[0],
+        treatment_ci_upper=treatment_ci[1],
+        absolute_lift=float(treatment_rate - control_rate),
+        absolute_lift_ci_lower=lift_ci[0],
+        absolute_lift_ci_upper=lift_ci[1],
+        relative_lift=(
+            float(relative_lift) if relative_lift is not None else None
+        ),
+        relative_lift_ci_lower=relative_ci[0],
+        relative_lift_ci_upper=relative_ci[1],
+        control_draws=control_draws,
+        treatment_draws=treatment_draws,
+        absolute_lift_draws=lift_draws,
+        relative_lift_draws=relative_draws,
+    )
 
 
 def _bootstrap_means(
@@ -196,6 +296,72 @@ def bootstrap_mean_comparison(
         treatment_ci_lower=treatment_ci[0],
         treatment_ci_upper=treatment_ci[1],
         absolute_lift=float(absolute_lift),
+        absolute_lift_ci_lower=lift_ci[0],
+        absolute_lift_ci_upper=lift_ci[1],
+        relative_lift=(
+            float(relative_lift) if relative_lift is not None else None
+        ),
+        relative_lift_ci_lower=relative_ci[0],
+        relative_lift_ci_upper=relative_ci[1],
+        control_draws=control_draws,
+        treatment_draws=treatment_draws,
+        absolute_lift_draws=lift_draws,
+        relative_lift_draws=relative_draws,
+    )
+
+
+def normal_bootstrap_mean_comparison(
+    control_n: int,
+    control_mean: float,
+    control_std: float,
+    treatment_n: int,
+    treatment_mean: float,
+    treatment_std: float,
+    n_resamples: int = 10_000,
+    alpha: float = 0.05,
+    seed: int = 42,
+) -> BootstrapMeanResult:
+    """Parametric bootstrap for sample means using Normal summary models.
+
+    This is available when only means, SDs, and sample sizes are known. It
+    samples the distribution of each sample mean using its reported standard
+    error, rather than claiming to reproduce a nonparametric row bootstrap.
+    """
+    _validate_positive_integer(n_resamples, "n_resamples")
+    _validate_alpha(alpha)
+    _validate_normal_summary(control_n, control_mean, control_std, "Control")
+    _validate_normal_summary(
+        treatment_n, treatment_mean, treatment_std, "Treatment"
+    )
+
+    rng = np.random.default_rng(seed)
+    control_draws = rng.normal(
+        control_mean, control_std / np.sqrt(control_n), size=n_resamples
+    )
+    treatment_draws = rng.normal(
+        treatment_mean, treatment_std / np.sqrt(treatment_n), size=n_resamples
+    )
+    lift_draws = treatment_draws - control_draws
+    control_ci = _interval(control_draws, alpha)
+    treatment_ci = _interval(treatment_draws, alpha)
+    lift_ci = _interval(lift_draws, alpha)
+    if control_mean == 0.0 or np.any(control_draws == 0.0):
+        relative_lift = None
+        relative_draws = None
+        relative_ci = (None, None)
+    else:
+        relative_lift = (treatment_mean - control_mean) / control_mean
+        relative_draws = lift_draws / control_draws
+        relative_ci = _interval(relative_draws, alpha)
+
+    return BootstrapMeanResult(
+        control_mean=float(control_mean),
+        control_ci_lower=control_ci[0],
+        control_ci_upper=control_ci[1],
+        treatment_mean=float(treatment_mean),
+        treatment_ci_lower=treatment_ci[0],
+        treatment_ci_upper=treatment_ci[1],
+        absolute_lift=float(treatment_mean - control_mean),
         absolute_lift_ci_lower=lift_ci[0],
         absolute_lift_ci_upper=lift_ci[1],
         relative_lift=(
@@ -304,40 +470,39 @@ def _bayesian_bootstrap_means(
     return draws
 
 
-def bayesian_bootstrap_mean_comparison(
-    control_sample: ArrayLike,
-    treatment_sample: ArrayLike,
-    n_draws: int = 20_000,
-    alpha: float = 0.05,
-    seed: int = 42,
+def _validate_normal_summary(
+    sample_size: int,
+    mean: float,
+    standard_deviation: float,
+    label: str,
+) -> None:
+    _validate_positive_integer(sample_size, f"{label} sample size")
+    if sample_size < 2:
+        raise ValueError(f"{label} sample size must be at least two.")
+    if not np.isfinite(mean):
+        raise ValueError(f"{label} mean must be finite.")
+    if not np.isfinite(standard_deviation) or standard_deviation < 0.0:
+        raise ValueError(
+            f"{label} standard deviation must be finite and nonnegative."
+        )
+
+
+def _summarize_bayesian_mean_draws(
+    control_draws: np.ndarray,
+    treatment_draws: np.ndarray,
+    alpha: float,
 ) -> BayesianMeanResult:
-    """Compare means with a Bayesian bootstrap over observed outcomes.
-
-    Posterior draws use Dirichlet weights on the empirical observations
-    (aggregated over duplicate values for efficiency). This avoids a Normal
-    likelihood assumption for skewed metrics, but it does not extrapolate
-    beyond observed values and assumes independent, exchangeable observations.
-    """
-    _validate_positive_integer(n_draws, "n_draws")
-    _validate_alpha(alpha)
-    control = _validate_sample(control_sample, "Control")
-    treatment = _validate_sample(treatment_sample, "Treatment")
-
-    rng = np.random.default_rng(seed)
-    control_draws = _bayesian_bootstrap_means(control, n_draws, rng)
-    treatment_draws = _bayesian_bootstrap_means(treatment, n_draws, rng)
     lift_draws = treatment_draws - control_draws
     control_ci = _interval(control_draws, alpha)
     treatment_ci = _interval(treatment_draws, alpha)
     lift_ci = _interval(lift_draws, alpha)
-
     relative_is_defined = (
-        float(np.mean(control)) > 0.0 and np.all(control_draws > 0.0)
+        float(np.mean(control_draws)) > 0.0 and np.all(control_draws > 0.0)
     )
     if relative_is_defined:
         relative_draws = lift_draws / control_draws
         relative_ci = _interval(relative_draws, alpha)
-        relative_mean = float(np.mean(relative_draws))
+        relative_mean: Optional[float] = float(np.mean(relative_draws))
         relative_lift_draws: Optional[np.ndarray] = relative_draws
         relative_lower: Optional[float] = relative_ci[0]
         relative_upper: Optional[float] = relative_ci[1]
@@ -367,4 +532,115 @@ def bayesian_bootstrap_mean_comparison(
         treatment_draws=treatment_draws,
         absolute_lift_draws=lift_draws,
         relative_lift_draws=relative_lift_draws,
+    )
+
+
+def bayesian_bootstrap_mean_comparison(
+    control_sample: ArrayLike,
+    treatment_sample: ArrayLike,
+    n_draws: int = 20_000,
+    alpha: float = 0.05,
+    seed: int = 42,
+) -> BayesianMeanResult:
+    """Compare means with a Bayesian bootstrap over observed outcomes.
+
+    Posterior draws use Dirichlet weights on the empirical observations
+    (aggregated over duplicate values for efficiency). This avoids a Normal
+    likelihood assumption for skewed metrics, but it does not extrapolate
+    beyond observed values and assumes independent, exchangeable observations.
+    """
+    _validate_positive_integer(n_draws, "n_draws")
+    _validate_alpha(alpha)
+    control = _validate_sample(control_sample, "Control")
+    treatment = _validate_sample(treatment_sample, "Treatment")
+
+    rng = np.random.default_rng(seed)
+    control_draws = _bayesian_bootstrap_means(control, n_draws, rng)
+    treatment_draws = _bayesian_bootstrap_means(treatment, n_draws, rng)
+    return _summarize_bayesian_mean_draws(
+        control_draws, treatment_draws, alpha
+    )
+
+
+def normal_inverse_gamma_analysis_from_summary(
+    control_n: int,
+    control_mean: float,
+    control_std: float,
+    treatment_n: int,
+    treatment_mean: float,
+    treatment_std: float,
+    prior: NormalInverseGammaPrior = NormalInverseGammaPrior(),
+    n_draws: int = 20_000,
+    alpha: float = 0.05,
+    seed: int = 42,
+) -> BayesianMeanResult:
+    """Sample Normal-Inverse-Gamma posteriors from continuous summary stats.
+
+    The likelihood assumes independent Normal observations within each arm.
+    The proper default prior is weak but not scale-free; review it in the
+    metric's units. With only means/SDs/N available, this parametric model
+    provides posterior uncertainty without fabricating raw observations.
+    """
+    _validate_positive_integer(n_draws, "n_draws")
+    _validate_alpha(alpha)
+    _validate_normal_summary(control_n, control_mean, control_std, "Control")
+    _validate_normal_summary(
+        treatment_n, treatment_mean, treatment_std, "Treatment"
+    )
+    prior_values = (
+        prior.mean,
+        prior.mean_strength,
+        prior.variance_shape,
+        prior.variance_scale,
+    )
+    if not all(np.isfinite(value) for value in prior_values):
+        raise ValueError("Normal-Inverse-Gamma prior parameters must be finite.")
+    if (
+        prior.mean_strength <= 0.0
+        or prior.variance_shape <= 0.0
+        or prior.variance_scale <= 0.0
+    ):
+        raise ValueError("Normal-Inverse-Gamma scale parameters must be positive.")
+
+    rng = np.random.default_rng(seed)
+
+    def draw_group_posterior(
+        sample_size: int,
+        sample_mean: float,
+        sample_std: float,
+    ) -> np.ndarray:
+        posterior_strength = prior.mean_strength + sample_size
+        posterior_mean = (
+            prior.mean_strength * prior.mean + sample_size * sample_mean
+        ) / posterior_strength
+        posterior_shape = prior.variance_shape + sample_size / 2.0
+        posterior_scale = (
+            prior.variance_scale
+            + 0.5 * (sample_size - 1) * sample_std**2
+            + (
+                prior.mean_strength
+                * sample_size
+                * (sample_mean - prior.mean) ** 2
+                / (2.0 * posterior_strength)
+            )
+        )
+        precision = rng.gamma(
+            shape=posterior_shape,
+            scale=1.0 / posterior_scale,
+            size=n_draws,
+        )
+        variance = 1.0 / precision
+        return rng.normal(
+            loc=posterior_mean,
+            scale=np.sqrt(variance / posterior_strength),
+        )
+
+    control_draws = draw_group_posterior(
+        control_n, control_mean, control_std
+    )
+    treatment_draws = draw_group_posterior(
+        treatment_n, treatment_mean, treatment_std
+    )
+    return _summarize_bayesian_mean_draws(
+        control_draws, treatment_draws, alpha
     )

@@ -1,7 +1,12 @@
 import numpy as np
 import pytest
 
-from src.frequentist import chi_square_test, two_proportion_test, welch_t_test
+from src.frequentist import (
+    chi_square_test,
+    two_proportion_test,
+    welch_t_test,
+    welch_t_test_from_summary,
+)
 
 
 def test_two_proportion_test_reports_direction_and_newcombe_interval():
@@ -64,6 +69,25 @@ def test_welch_degenerate_equal_samples_have_neutral_test_result():
     assert result.t_statistic == 0.0
     assert result.p_value == 1.0
     assert result.ci_lower == result.ci_upper == 0.0
+
+
+def test_welch_summary_api_matches_raw_sample_api():
+    control = [1.0, 2.0, 3.0, 4.0]
+    treatment = [3.0, 4.0, 5.0, 6.0]
+    result = welch_t_test(control, treatment)
+    summary_result = welch_t_test_from_summary(
+        len(control),
+        np.mean(control),
+        np.std(control, ddof=1),
+        len(treatment),
+        np.mean(treatment),
+        np.std(treatment, ddof=1),
+    )
+
+    assert summary_result.t_statistic == pytest.approx(result.t_statistic)
+    assert summary_result.p_value == pytest.approx(result.p_value)
+    assert summary_result.ci_lower == pytest.approx(result.ci_lower)
+    assert summary_result.ci_upper == pytest.approx(result.ci_upper)
 
 
 def test_chi_square_returns_effect_size_and_checks_counts():
