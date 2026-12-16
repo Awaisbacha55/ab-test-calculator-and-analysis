@@ -13,19 +13,28 @@ for those two steps.
 .
 ├── app/
 │   └── streamlit_app.py
+├── notebooks/
+│   ├── 01_day1_stats_refresh.ipynb
+│   └── day3_frequentist_analysis.ipynb
 ├── src/
 │   ├── __init__.py
+│   ├── frequentist.py
 │   ├── power_analysis.py
 │   └── stats_engine.py
+├── tests/
+│   └── test_frequentist.py
 ├── requirements.txt
+├── .gitignore
 └── README.md
 ```
 
 ## Datasets
 
-No datasets or sample records are included. The analysis functions accept
-experiment counts or observed samples from the caller, so real experiment data
-can be supplied without relying on fabricated examples.
+Raw datasets are kept under `data/raw/` locally and excluded from version
+control. The Day 3 analysis notebook expects `cookie_cats.csv` and
+`marketing_AB.csv` in that directory. It reports row counts, missing values,
+duplicate IDs, and assignment counts before analysis; it does not silently
+impute or discard incomplete observations.
 
 ## How to Run
 
@@ -41,7 +50,22 @@ streamlit run app\streamlit_app.py
 
 The Streamlit page currently provides the two planned interface tabs. The
 statistics functions are available from `src.stats_engine` and
-`src.power_analysis`.
+`src.power_analysis`. Frequentist functions are available from
+`src.frequentist`:
+
+- `two_proportion_test` compares binary conversion/retention rates with a
+  pooled two-proportion z-test, Wilson rate intervals, a Newcombe interval for
+  treatment-minus-control lift, and a delta-method relative-lift interval.
+- `welch_t_test` compares independent numeric outcomes without assuming equal
+  variances; mean-difference and relative-lift intervals are also returned.
+- `chi_square_test` tests a categorical contingency table and reports Cramér's
+  V and minimum expected cell count.
+
+Run the focused checks with `python -m pytest tests/test_frequentist.py`.
+Run `notebooks/day3_frequentist_analysis.ipynb` from top to bottom to analyze
+both available datasets. Relative-lift intervals use a first-order
+approximation and should be interpreted cautiously when the control rate or
+mean is near zero.
 
 The sample-size helper interprets MDE as an **absolute** difference in
 conversion rates: `0.02` represents a two-percentage-point lift. Its
