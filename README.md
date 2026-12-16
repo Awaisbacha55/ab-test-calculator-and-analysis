@@ -12,10 +12,10 @@ multiple comparisons can undermine an otherwise convincing result. ABTest Lab
 reports uncertainty and data-quality context alongside estimates so decisions
 are not based on a point estimate alone.
 
-## Live app and demo
+## Live deliverables
 
-- **Live app:** _Not deployed yet — paste the published Streamlit URL here._
-- **Demo video:** _Not recorded yet — paste the Loom or YouTube URL here._
+- **Live Streamlit app:** [Open ABTest Lab](https://ab-test-calculator-and-analysis-nmzimlsqmwmuzfcadc3jnc.streamlit.app/)
+- **Demo video (YouTube):** [Watch the walkthrough](https://youtu.be/O7VrXxZiR5M)
 
 ## Project layout
 
@@ -166,11 +166,10 @@ tables and figures under ignored `outputs/` folders.
 
 ## Deploy to Streamlit Community Cloud
 
-The repository is prepared for [Streamlit Community
-Cloud](https://share.streamlit.io/), but no live app has been published yet.
+The app is live on [Streamlit Community Cloud](https://share.streamlit.io/).
 The entry point is the root `streamlit_app.py`; dependencies are declared in
-the root `requirements.txt`. Follow [docs/deployment.md](docs/deployment.md)
-to publish it. The public dataset CSVs are not needed to run the app.
+the root `requirements.txt`. See [docs/deployment.md](docs/deployment.md) for
+deployment details. The public dataset CSVs are not needed to run the app.
 
 ## Limitations and next steps
 
@@ -190,8 +189,8 @@ to publish it. The public dataset CSVs are not needed to run the app.
   effects and intervals as well.
 - Add experiment-specific cost/benefit thresholds, assignment metadata,
   pre-treatment covariates, and a decision log before operational use.
-- After deployment and recording, replace both placeholders above with the
-  live app and demo links.
+- The app and demo are published; their links are listed near the top of this
+  README.
 
 ## Demo walkthrough
 
