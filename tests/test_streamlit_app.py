@@ -3,7 +3,7 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 
-APP_PATH = Path(__file__).parents[1] / "app" / "streamlit_app.py"
+APP_PATH = Path(__file__).parents[1] / "streamlit_app.py"
 
 
 def test_app_renders_planner_and_default_analyzer() -> None:
