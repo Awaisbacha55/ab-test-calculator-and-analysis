@@ -16,16 +16,22 @@ for those two steps.
 ├── notebooks/
 │   ├── 01_day1_stats_refresh.ipynb
 │   ├── 02_day2_experiment_design.ipynb
-│   └── day3_frequentist_analysis.ipynb
+│   ├── day3_frequentist_analysis.ipynb
+│   └── day4_bootstrap_bayesian_segments.ipynb
 ├── src/
 │   ├── __init__.py
+│   ├── bootstrap_bayesian.py
 │   ├── data_quality.py
 │   ├── frequentist.py
 │   ├── power_analysis.py
+│   ├── segments.py
 │   └── stats_engine.py
 ├── tests/
+│   ├── test_bootstrap_bayesian.py
 │   ├── test_data_quality.py
 │   ├── test_frequentist.py
+│   ├── test_marketing_data_quality.py
+│   ├── test_segments.py
 │   └── test_power_analysis.py
 ├── requirements.txt
 ├── .gitignore
@@ -64,12 +70,30 @@ statistics functions are available from `src.stats_engine` and
   variances; mean-difference and relative-lift intervals are also returned.
 - `chi_square_test` tests a categorical contingency table and reports Cramér's
   V and minimum expected cell count.
+- `bootstrap_mean_comparison` returns seeded empirical-bootstrap draws and
+  percentile intervals for variant means and their absolute/relative lift.
+- `beta_binomial_analysis` samples independent Beta-Binomial posteriors for
+  binary outcomes and reports posterior lift, `P(treatment > control)`, and
+  expected loss for either decision.
+- `bayesian_bootstrap_mean_comparison` estimates posterior distributions for
+  means without assuming normally distributed observations.
+- `binary_segment_analysis` reports segment-level conversion comparisons and
+  Benjamini-Hochberg adjusted p-values for the tested segment family.
 
-Run the focused checks with `python -m pytest tests/test_frequentist.py`.
+Run the full test suite with `python -m pytest`; focused frequentist checks can
+be run with `python -m pytest tests/test_frequentist.py`.
 Run `notebooks/day3_frequentist_analysis.ipynb` from top to bottom to analyze
 both available datasets. Relative-lift intervals use a first-order
 approximation and should be interpreted cautiously when the control rate or
 mean is near zero.
+
+Run `notebooks/day4_bootstrap_bayesian_segments.ipynb` to compare bootstrap,
+frequentist, and Bayesian results for the Marketing A/B dataset. Its source file
+does not document the planned PSA/control allocation, so SRM results are
+conditional on any ratio supplied by the analyst. Segment findings by ad
+exposure day are exploratory, and adjusted p-values cover only that selected
+segment family; exposure-derived segments should not be interpreted as causal
+subgroup effects.
 
 The sample-size helper interprets MDE as an **absolute** difference in
 conversion rates: `0.02` represents a two-percentage-point lift. Its
